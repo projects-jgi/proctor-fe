@@ -19,7 +19,6 @@ import ViolationAlert from "./ViolationAlert";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   create_attempt_violation,
-  exam_proctor_analysis_frame,
   exam_proctor_analysis_start,
   exam_proctor_analysis_stop,
   save_student_exam_attempt,
@@ -30,7 +29,6 @@ import SubmissionLoading from "./SubmissionLoading";
 import { useSocket } from "@/hooks/useSocket";
 import useCameraCapture from "@/hooks/useCameraCapture";
 import useVideoPermission from "@/hooks/browser_permissions/useVideoPermission";
-import { current } from "@reduxjs/toolkit";
 
 function ExamContainer({
   isProctored,
@@ -66,10 +64,14 @@ function ExamContainer({
   const attempt_id = useSelector(
     (state: RootState) => state.exam_attempt.attempt.id,
   );
+  const violationEmitName =
+    "exam-attempt-violation:exam-" + exam_id + ":attempt-" + attempt.id;
+  const frameEmitName = "ws-exam-attempt-frame";
   const selected_answers_count = useSelector(
     (state: RootState) => state.exam_attempt.selectedAnswersCount,
   );
   const video_permission = useVideoPermission();
+  const socket = useSocket();
 
   const queryClient = useQueryClient();
 
@@ -95,14 +97,25 @@ function ExamContainer({
     },
   });
 
-  async function store_violation() {
+  async function invalidate_attempt_violations() {
+    queryClient.invalidateQueries({
+      queryKey: [
+        "exams",
+        parseInt(exam_id.toString()),
+        "attempts",
+        attempt.id,
+        "violations",
+      ],
+    });
+  }
+
+  async function store_tab_switch_violation() {
     const params = {
       description: "Tab switch",
       exam_id: exam_id,
       attempt_id: attempt_id,
     };
-
-    // store_violation_mutation.mutate({ ...params });
+    store_violation_mutation.mutate({ ...params });
     setViolationQueue((prev) => ({
       ...prev,
       tab_switch: ["Tab Switch Violation", params],
@@ -111,7 +124,7 @@ function ExamContainer({
 
   useEffect(() => {
     if (isActiveTab === false) {
-      store_violation();
+      store_tab_switch_violation();
     }
   }, [isActiveTab]);
 
@@ -121,7 +134,6 @@ function ExamContainer({
       if (currentViolation === first_value[0]) {
         return;
       }
-      store_violation_mutation.mutate(first_value[1] as any);
       console.log("Violation detected: ", first_value[0]);
       setCurrentViolation(first_value[0]);
       if (violations.length + 1 >= attempt.exam.max_violation_count) {
@@ -133,28 +145,15 @@ function ExamContainer({
   }, [violationQueue]);
 
   async function onImageCapture(image: Blob) {
-    const res = await exam_proctor_analysis_frame({
+    if (!socket || !socket.connected) {
+      console.warn("Socket not connected, cannot send image");
+      return;
+    }
+    socket.emit(frameEmitName, {
       exam_id,
       attempt_id: attempt.id,
-      file: image,
+      image: image,
     });
-
-    if (res.status) {
-      if (res.data.action != "none") {
-        console.log("Violation detected from server: ", res.data);
-        const params = {
-          exam_id,
-          attempt_id: attempt.id,
-          description: res.data.event,
-          reference_file: image,
-        };
-        // store_violation_mutation.mutate({ ...params });
-        setViolationQueue((prev) => ({
-          ...prev,
-          [res.data.event]: [res.data.event, params],
-        }));
-      }
-    }
   }
 
   if (isProctored) useCameraCapture(video_permission, onImageCapture);
@@ -174,6 +173,42 @@ function ExamContainer({
     });
     console.log("Exam proctoring stopped: ", res);
   }
+
+  // Initialize socket connection for proctor frame analysis
+  useEffect(() => {
+    if (!isProctored) return;
+
+    // Listen for violation responses from NestJS/Redis
+    socket.on(violationEmitName, (data: any) => {
+      console.log("Violation detected from server: ", data);
+      if (data.description && data.description !== "none") {
+        const params = {
+          exam_id,
+          attempt_id: attempt.id,
+          description: data.description,
+        };
+        invalidate_attempt_violations();
+        setViolationQueue((prev) => ({
+          ...prev,
+          [data.description]: [data.description, params],
+        }));
+      }
+    });
+
+    socket.on("connect", () => {
+      console.log("Socket connected for proctoring");
+    });
+
+    socket.on("disconnect", () => {
+      console.log("Socket disconnected from proctoring");
+    });
+
+    return () => {
+      socket.off(violationEmitName);
+      socket.off("connect");
+      socket.off("disconnect");
+    };
+  }, [isProctored, socket, exam_id, attempt.id, violationEmitName]);
 
   // listen for proctoring violation
   useEffect(() => {

@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 export default function useCameraCapture(
   isExamActive: boolean,
-  onCapture: (blob: Blob) => void,
+  onCapture: (image: Blob) => void,
 ) {
   const initialized = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
