@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   setQuestionCounter,
   setSelectedAnswers,
@@ -51,12 +52,14 @@ function QuestionCard() {
     const local_storage: string | null = localStorage.getItem("user_answers");
     if (local_storage != null) {
       const user_answers = JSON.parse(local_storage);
+      console.log("question change: ", question!.id);
       setSelectedOptions(user_answers[question!.id]);
     }
   }, [question]);
 
   // save the selected options from state to localStorage
   useEffect(() => {
+    console.log("selected options change: ", selectedOptions);
     if (selectedOptions != null) {
       let prev_user_answers_str: string | null =
         localStorage.getItem("user_answers");
@@ -95,8 +98,78 @@ function QuestionCard() {
     dispatch(setQuestionCounter(questionCounter ? questionCounter - 1 : 0));
   }
 
+  function CheckboxForm() {
+    return (
+      <>
+        {Object.keys(options).map((option: string, index) => {
+          if (options[option]) {
+            return (
+              <Label
+                key={`toggle-${question?.id}-${option}`}
+                className="hover:bg-accent/50 flex items-start gap-3 rounded-lg border p-3 has-[[aria-checked=true]]:border-blue-600 has-[[aria-checked=true]]:bg-blue-50 dark:has-[[aria-checked=true]]:border-accent/50 dark:has-[[aria-checked=true]]:bg-accent/30"
+              >
+                <Checkbox
+                  id={`toggle-${question?.id}-${option}`}
+                  className="data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white dark:data-[state=checked]:border-accent/50 dark:data-[state=checked]:bg-accent"
+                  data-option-name={option}
+                  data-question-id={question?.id}
+                  onCheckedChange={() => onOptionClicked(option)}
+                  checked={
+                    selectedOptions != null && selectedOptions.includes(option)
+                  }
+                />
+                <div className="grid gap-1.5 font-normal">
+                  <p className="text-sm leading-none font-medium">
+                    {options[option]}
+                  </p>
+                </div>
+              </Label>
+            );
+          }
+        })}
+      </>
+    );
+  }
+
+  function RadioForm() {
+    return (
+      <RadioGroup
+        onValueChange={(value) => setSelectedOptions([value])}
+        value={selectedOptions ? selectedOptions[0] : undefined}
+      >
+        {Object.keys(options).map((option: string, index) => {
+          if (options[option]) {
+            return (
+              <Label
+                key={`toggle-${question?.id}-${option}`}
+                className="hover:bg-accent/50 flex items-start gap-3 rounded-lg border p-3 has-[[aria-checked=true]]:border-blue-600 has-[[aria-checked=true]]:bg-blue-50 dark:has-[[aria-checked=true]]:border-accent/50 dark:has-[[aria-checked=true]]:bg-accent/30"
+              >
+                <RadioGroupItem
+                  value={option}
+                  id={`toggle-${question?.id}-${option}`}
+                  className="data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white dark:data-[state=checked]:border-accent/50 dark:data-[state=checked]:bg-accent"
+                  data-option-name={option}
+                  data-question-id={question?.id}
+                ></RadioGroupItem>
+                <div className="grid gap-1.5 font-normal">
+                  <p className="text-sm leading-none font-medium">
+                    {options[option]}
+                  </p>
+                </div>
+              </Label>
+            );
+          }
+        })}
+      </RadioGroup>
+    );
+  }
+
   return (
-    <Card className="card__question" data-question-id={question?.id}>
+    <Card
+      className="card__question"
+      data-question-id={question?.id}
+      key={`question-card-${question?.id}`}
+    >
       <CardHeader>
         <CardDescription className="text-sm mb-2">
           Question {questionCounter} of {totalQuestions}
@@ -108,33 +181,7 @@ function QuestionCard() {
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-4">
-          {Object.keys(options).map((option: string, index) => {
-            if (options[option]) {
-              return (
-                <Label
-                  key={`toggle-${question?.id}-${option}`}
-                  className="hover:bg-accent/50 flex items-start gap-3 rounded-lg border p-3 has-[[aria-checked=true]]:border-blue-600 has-[[aria-checked=true]]:bg-blue-50 dark:has-[[aria-checked=true]]:border-accent/50 dark:has-[[aria-checked=true]]:bg-accent/30"
-                >
-                  <Checkbox
-                    id={`toggle-${question?.id}-${option}`}
-                    className="data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white dark:data-[state=checked]:border-accent/50 dark:data-[state=checked]:bg-accent"
-                    data-option-name={option}
-                    data-question-id={question?.id}
-                    onCheckedChange={() => onOptionClicked(option)}
-                    checked={
-                      selectedOptions != null &&
-                      selectedOptions.includes(option)
-                    }
-                  />
-                  <div className="grid gap-1.5 font-normal">
-                    <p className="text-sm leading-none font-medium">
-                      {options[option]}
-                    </p>
-                  </div>
-                </Label>
-              );
-            }
-          })}
+          {question?.is_mcq === 1 ? <CheckboxForm /> : <RadioForm />}
         </div>
       </CardContent>
       <CardFooter>
