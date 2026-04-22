@@ -34,10 +34,12 @@ function ExamContainer({
   isProctored,
   exam_id,
   exam_questions,
+  socket,
 }: {
   isProctored: boolean;
   exam_id: number;
   exam_questions: any;
+  socket: any;
 }) {
   // listen for active tab violation
   const [isActiveTab, setIsActiveTab] = useTabActive();
@@ -71,7 +73,6 @@ function ExamContainer({
     (state: RootState) => state.exam_attempt.selectedAnswersCount,
   );
   const video_permission = useVideoPermission();
-  const socket = useSocket();
 
   const queryClient = useQueryClient();
 

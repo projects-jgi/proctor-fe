@@ -3,7 +3,7 @@
 import { SidebarProvider } from "@/components/ui/sidebar";
 import React, { useEffect, useState } from "react";
 import ExamContainer from "./ExamContainer";
-import EligibilityTest from "../../EligibilityTest";
+import EligibilityTest from "./EligibilityTest";
 import { useDispatch, useSelector } from "react-redux";
 import {
   setAudioAccess,
@@ -25,6 +25,7 @@ import {
 } from "@/lib/server_api/student";
 import { setAttempt, setViolations } from "@/lib/redux/state/ExamAttempt";
 import { set } from "zod";
+import { useSocket } from "@/hooks/useSocket";
 
 function ExamWrapper({
   exam_id,
@@ -40,6 +41,9 @@ function ExamWrapper({
   const isEligible = useSelector(
     (state: RootState) => state.exam_eligibility_test.is_eligible,
   );
+
+  const { socket, isConnected } = useSocket();
+
   const attempt_id = useSelector(
     (state: RootState) => state.exam_attempt.attempt?.id,
   );
@@ -120,6 +124,16 @@ function ExamWrapper({
     );
   }
 
+  if (!socket || !isConnected) {
+    return (
+      <section className="h-screen flex items-center justify-center">
+        <p>
+          Failed to connect the server. Please refresh the page and try again!
+        </p>
+      </section>
+    );
+  }
+
   return (
     <>
       <SidebarProvider>
@@ -128,6 +142,7 @@ function ExamWrapper({
             isProctored={isProctored}
             exam_id={exam_id}
             exam_questions={exam_questions}
+            socket={socket}
           />
         )}
       </SidebarProvider>
