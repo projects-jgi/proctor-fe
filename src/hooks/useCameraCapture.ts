@@ -44,15 +44,15 @@ export default function useCameraCapture(
           video.play();
           intervalRef.current = setInterval(async function () {
             const canvas = document.createElement("canvas");
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
+            canvas.width = 224;
+            canvas.height = 224;
             const ctx = canvas.getContext("2d");
             if (!ctx) return;
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
             // const imageBase64 = canvas.toDataURL("image/jpeg", 0.7);
             const blob: Blob = await new Promise<Blob>((resolve: any) =>
-              canvas.toBlob(resolve, "image/jpeg", 0.7),
+              canvas.toBlob(resolve, "image/jpeg", 0.5),
             );
             onCapture(blob);
           }, 600);
